@@ -6,6 +6,7 @@ import {
   useGetExercisesQuery,
   useUpdateWorkoutMutation,
 } from "@/features/api";
+import { AnimatedTabScreen } from "@/components/navigation/TabSlideContext";
 import { Feather } from "@expo/vector-icons";
 import DateTimePicker, {
   DateTimePickerEvent,
@@ -332,7 +333,8 @@ export default function Create() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-background  px-5 pb-20 pt-5">
+    <AnimatedTabScreen index={2}>
+      <SafeAreaView className="flex-1 bg-background  px-5 pb-20 pt-5">
       {/* header section. */}
       <View className="flex-row items-center justify-between pb-4">
         <Text className="text-center text-lg text-white">
@@ -722,6 +724,7 @@ export default function Create() {
           </View>
         </GestureHandlerRootView>
       </Modal>
-    </SafeAreaView>
+      </SafeAreaView>
+    </AnimatedTabScreen>
   );
 }

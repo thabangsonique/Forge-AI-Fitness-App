@@ -3,11 +3,10 @@ import cors from "cors";
 import "dotenv/config";
 import express from "express";
 import { auth } from "./lib/auth";
-import { loadAiConfig } from "./services/aiUsage/aiUsageConfig";
-import { reconcileStaleReservations } from "./services/aiUsage/usageManagerservice";
 import aiCoachRoutes from "./routes/aiCoachRoutes";
 import aiWorkoutRoutes from "./routes/aiWorkoutRoutes";
 import exercisesRoutes from "./routes/exercisesRoutes";
+import notificationRoutes from "./routes/notifications";
 import onboardingRoutes from "./routes/onboardingRoutes";
 import personalRecordsRoutes from "./routes/personalRecordsRoutes";
 import profileRoutes from "./routes/profileRoutes";
@@ -15,6 +14,8 @@ import scheduledWorkoutsRoutes from "./routes/scheduledWorkoutsRoutes";
 import statsRoutes from "./routes/statsRoutes";
 import workoutSessionRoutes from "./routes/workoutSessionsRoutes";
 import workoutsRoutes from "./routes/workoutsRoutes";
+import { loadAiConfig } from "./services/aiUsage/aiUsageConfig";
+import { reconcileStaleReservations } from "./services/aiUsage/usageManagerservice";
 
 const app = express();
 
@@ -63,6 +64,7 @@ app.use("/api/ai", aiCoachRoutes);
 app.use("/api/ai", aiWorkoutRoutes);
 app.use("/api/onboarding", onboardingRoutes);
 app.use("/api/profile", profileRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 const port = process.env.PORT || 3001;
 
@@ -73,10 +75,7 @@ async function startServer() {
   try {
     await reconcileStaleReservations();
   } catch (error) {
-    console.error(
-      "[Startup] Failed to reconcile stale AI requests:",
-      error
-    );
+    console.error("[Startup] Failed to reconcile stale AI requests:", error);
   }
 
   const aiConfig = loadAiConfig();

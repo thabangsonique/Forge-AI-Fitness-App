@@ -4,7 +4,7 @@ import React from "react";
 export default function ChasingDotsLoader() {
   return (
     <LottieView
-      source={require("@/assets/animations/chasing-dots.json")}
+      source={require("../../../assets/images/animations/chasing-dots.json")}
       autoPlay
       loop
       style={{

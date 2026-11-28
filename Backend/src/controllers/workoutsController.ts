@@ -12,6 +12,7 @@ import {
   workoutSession,
   workouts,
 } from "../db/schema";
+import { transactionalDb } from "../db/transactional";
 import { auth } from "../lib/auth";
 
 //workouts grouping helper function.
@@ -74,7 +75,7 @@ export const createWorkout = async (req: Request, res: Response) => {
     }
 
     //create the workout.
-    const newWorkout = await db.transaction(async (tx) => {
+    const newWorkout = await transactionalDb.transaction(async (tx) => {
       const [workout] = await tx
         .insert(workouts)
         .values({

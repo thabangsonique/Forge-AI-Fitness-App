@@ -313,8 +313,10 @@ export interface AiGeneratedExercise {
 //full generated workout type
 export interface AiGeneratedWorkoutPlan {
   name: string;
-  category: string;
   description: string;
+  estimatedDurationMinutes: number;
+  targetMuscles: string[];
+  scheduledDate?: string;
   exercises: AiGeneratedExercise[];
 }
 
@@ -330,6 +332,8 @@ export interface AiWorkoutDraftResponse {
     createdAt: string;
   };
 }
+
+export type AiWorkoutDraftView = Pick<AiWorkoutDraftResponse, "data">;
 
 //Type for requests to be sent to Gemini.
 export interface GenerateWorkoutRequest {
@@ -378,6 +382,7 @@ export const api = createApi({
     "Records",
     "AiCoach",
     "Profile",
+    "AiWorkoutDrafts",
   ],
 
   endpoints: (build) => ({
@@ -679,9 +684,50 @@ export const api = createApi({
         body,
       }),
     }),
+
+    //get draft workout.
+    getAiWorkoutDraft: build.query<AiWorkoutDraftView, string>({
+      query: (draftId) => `/api/ai/workout/draft/${draftId}`,
+
+      transformResponse: (response: {
+        success: true;
+        data: AiWorkoutDraftResponse["data"];
+      }): AiWorkoutDraftView => ({
+        data: response.data,
+      }),
+
+      providesTags: (_result, _error, draftId) => [
+        { type: "AiWorkoutDrafts", id: draftId },
+      ],
+    }),
+
+    //discard draft.
+    discardAiWorkout: build.mutation<
+      { success: boolean; draftId: string; status: "discarded" },
+      string
+    >({
+      query: (draftId) => ({
+        url: "/api/ai/workout/discard-draft",
+        method: "POST",
+        body: { draftId },
+      }),
+
+      invalidatesTags: (_result, _error, draftId) => [
+        { type: "AiWorkoutDrafts", id: draftId },
+      ],
+    }),
+
+    saveAiWorkout: build.mutation<SaveWorkoutDraftResponse, string>({
+      query: (draftId) => ({
+        url: "/api/ai/workout/save-draft",
+        method: "POST",
+        body: { draftId },
+      }),
+
+      invalidatesTags: ["Workouts", "ScheduledWorkouts"],
+    }),
   }),
 });
-
 export const {
   useGetScheduledWorkoutsQuery,
   useGetScheduledWorkoutsInRangeQuery,
@@ -700,4 +746,7 @@ export const {
   useGenerateCoachInsightMutation,
   useGetCoachInsightsQuery,
   useGenerateAiWorkoutMutation,
+  useSaveAiWorkoutMutation,
+  useGetAiWorkoutDraftQuery,
+  useDiscardAiWorkoutMutation,
 } = api;

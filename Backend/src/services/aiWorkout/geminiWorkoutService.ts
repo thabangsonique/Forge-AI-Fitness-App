@@ -1,5 +1,5 @@
 import type { GenerateContentResponse } from "@google/genai";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "../../db";
 import {
   aiGeneratedWorkouts,
@@ -12,20 +12,18 @@ import {
   getGeminiThinkingConfig,
   isGemini3Model,
 } from "../ai/geminiClient";
+import { generateFingerPrint } from "../aiCoach/promptBuilder";
+import type { AiCoachInsightResponse } from "../aiCoach/types";
 import { loadAiConfig } from "../aiUsage/aiUsageConfig";
 import {
   abortAiExecution,
   completeAiExecution,
+  getCachedInsight,
   prepareAiExecution,
 } from "../aiUsage/usageManagerservice";
-import { getUserFitnessProfile } from "../fitnessAnalytics/profileService";
 import { getFitnessContext } from "../fitnessAnalytics/fitnessAnalyticsService";
-import { generateFingerPrint } from "../aiCoach/promptBuilder";
-import { getCachedInsight } from "../aiUsage/usageManagerservice";
-import type { AiCoachInsightResponse } from "../aiCoach/types";
-import {
-  fetchExercisesCandidates,
-} from "./exerciseCandidate";
+import { getUserFitnessProfile } from "../fitnessAnalytics/profileService";
+import { fetchExercisesCandidates } from "./exerciseCandidate";
 import {
   GeneratedWorkoutPlan,
   GenerateWorkoutRequest,
@@ -70,10 +68,20 @@ export const generateUserWorkout = async (
   let insight: AiCoachInsightResponse | undefined;
   let targetMuscles: string[];
   if (request.mode === "insight_driven") {
-    const cached = await getCachedInsight<AiCoachInsightResponse>(userId, generateFingerPrint(userId, fitnessContext));
+    const cached = await getCachedInsight<AiCoachInsightResponse>(
+      userId,
+      generateFingerPrint(userId, fitnessContext)
+    );
     insight = cached.hit ? cached.data : undefined;
-    if (!insight?.muscleFocus || !Array.isArray(insight.muscleFocus.neglectedMuscles)) {
-      return { success: false, error: "Generate a current Forge Coach insight before requesting an insight-driven workout." };
+    if (
+      !insight?.muscleFocus ||
+      !Array.isArray(insight.muscleFocus.neglectedMuscles)
+    ) {
+      return {
+        success: false,
+        error:
+          "Generate a current Forge Coach insight before requesting an insight-driven workout.",
+      };
     }
     targetMuscles = selectSessionPriorities(
       insight.muscleFocus.neglectedMuscles,
@@ -81,9 +89,16 @@ export const generateUserWorkout = async (
       request.targetDurationMinutes ?? request.durationMinutes ?? 45
     );
   } else {
-    targetMuscles = (request.targetMuscles ?? []).map((muscle) => muscle.trim().toLowerCase()).filter(Boolean);
+    targetMuscles = (request.targetMuscles ?? [])
+      .map((muscle) => muscle.trim().toLowerCase())
+      .filter(Boolean);
   }
-  if (!targetMuscles.length) return { success: false, error: "Choose at least one target muscle or provide a current coaching insight." };
+  if (!targetMuscles.length)
+    return {
+      success: false,
+      error:
+        "Choose at least one target muscle or provide a current coaching insight.",
+    };
 
   //fetch relavent database exercises.
   const candidates = await fetchExercisesCandidates(
@@ -208,9 +223,16 @@ export const generateUserWorkout = async (
       parsedData.scheduledDate = request.scheduledDate;
     }
 
-    let validation = validateWorkoutAgainstRequirements(parsedData, candidates, request.mode === "insight_driven" ? targetMuscles : [], request.targetDurationMinutes ?? request.durationMinutes ?? 45);
+    let validation = validateWorkoutAgainstRequirements(
+      parsedData,
+      candidates,
+      request.mode === "insight_driven" ? targetMuscles : [],
+      request.targetDurationMinutes ?? request.durationMinutes ?? 45
+    );
     if (!validation.workout) {
-      console.warn(`[Gemini Workout] validation failed: ${validation.errors.join("; ")}; attempting repair`);
+      console.warn(
+        `[Gemini Workout] validation failed: ${validation.errors.join("; ")}; attempting repair`
+      );
       const repair = await ai.models.generateContent({
         model: selectedModel,
         contents: `${promptText}\n\nREPAIR REQUIRED: The previous workout failed backend validation: ${validation.errors.join("; ")}. Keep valid choices where possible and correct each issue. Respond only with the complete JSON workout.`,
@@ -223,10 +245,19 @@ export const generateUserWorkout = async (
         },
       });
       parsedData = JSON.parse(repair.text || "{}") as GeneratedWorkoutPlan;
-      if (request.scheduledDate) parsedData.scheduledDate = request.scheduledDate;
-      validation = validateWorkoutAgainstRequirements(parsedData, candidates, request.mode === "insight_driven" ? targetMuscles : [], request.targetDurationMinutes ?? request.durationMinutes ?? 45);
+      if (request.scheduledDate)
+        parsedData.scheduledDate = request.scheduledDate;
+      validation = validateWorkoutAgainstRequirements(
+        parsedData,
+        candidates,
+        request.mode === "insight_driven" ? targetMuscles : [],
+        request.targetDurationMinutes ?? request.durationMinutes ?? 45
+      );
     }
-    if (!validation.workout) throw new Error(`Workout validation failed after repair: ${validation.errors.join("; ")}`);
+    if (!validation.workout)
+      throw new Error(
+        `Workout validation failed after repair: ${validation.errors.join("; ")}`
+      );
     const validatedWorkout = validation.workout;
 
     //save generated workout as draft.
@@ -361,5 +392,54 @@ export const saveAiWorkoutDraft = async (userId: string, draftId: string) => {
     success: true,
     workoutId: newWorkout.id,
     workoutName: workoutData.name,
+  };
+};
+
+//discard workout generated.
+export const discardAiWorkoutDraft = async (
+  userId: string,
+  draftId: string
+) => {
+  const [discardedDraft] = await db
+    .update(aiGeneratedWorkouts)
+    .set({ status: "discarded" })
+    .where(
+      and(
+        eq(aiGeneratedWorkouts.id, draftId),
+        eq(aiGeneratedWorkouts.userId, userId),
+        eq(aiGeneratedWorkouts.status, "draft")
+      )
+    )
+    .returning({ id: aiGeneratedWorkouts.id });
+
+  if (!discardedDraft) {
+    return null;
+  }
+
+  return {
+    draftId: discardedDraft.id,
+    status: "discarded" as const,
+  };
+};
+
+//fetch draft workout.
+export const getAiWorkoutDraft = async (userId: string, draftId: string) => {
+  const draft = await db.query.aiGeneratedWorkouts.findFirst({
+    where: and(
+      eq(aiGeneratedWorkouts.id, draftId),
+      eq(aiGeneratedWorkouts.userId, userId),
+      eq(aiGeneratedWorkouts.status, "draft")
+    ),
+  });
+
+  if (!draft) {
+    return null;
+  }
+
+  return {
+    draftId: draft.id,
+    status: draft.status,
+    workout: draft.workoutData as GeneratedWorkoutPlan,
+    createdAt: draft.createdAt.toISOString(),
   };
 };

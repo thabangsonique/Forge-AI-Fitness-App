@@ -1,4 +1,5 @@
 import TourCallout from "@/components/tour/TourCallout";
+import { AnimatedTabScreen } from "@/components/navigation/TabSlideContext";
 import {
   getOnboardingAnswers,
   hydrateOnboardingAnswers,
@@ -415,7 +416,8 @@ export default function HomeScreen() {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-background px-5 pt-5">
+    <AnimatedTabScreen index={0}>
+      <SafeAreaView className="flex-1 bg-background px-5 pt-5">
       {/* SECTION- user profile*/}
       {/* background gradient */}
       {/* <View className="absolute inset-0 z-0 overflow-hidden">
@@ -760,6 +762,7 @@ export default function HomeScreen() {
           onSecondary={() => tour.skip("WORKOUT_SAVED")}
         />
       ) : null}
-    </SafeAreaView>
+      </SafeAreaView>
+    </AnimatedTabScreen>
   );
 }

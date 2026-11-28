@@ -1,11 +1,20 @@
+import ChasingDotsLoader from "@/components/ui/animations/chasingDots";
 import {
   useGenerateAiWorkoutMutation,
   useGetCoachInsightsQuery,
+  useSaveAiWorkoutMutation,
 } from "@/features/api";
 import { FontAwesome } from "@expo/vector-icons";
 import MaskedView from "@react-native-masked-view/masked-view";
 import { LinearGradient } from "expo-linear-gradient";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "expo-router";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -20,6 +29,7 @@ import {
 } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Toast from "react-native-toast-message";
 import GeneratedWorkout from "./cards/generatedWorkout";
 
 const newProjectImage = require("../../../assets/images/app-images/new-project.png");
@@ -181,9 +191,141 @@ const ShimmerText = () => {
     </View>
   );
 };
+
+const workoutLoadingMessages = [
+  "Forge AI is preparing your workout...",
+  "Reviewing your fitness goals and training history...",
+  "Finding exercises that fit your training needs...",
+  "Balancing the session across your priority muscle groups...",
+  "Structuring sets, reps, and rest periods...",
+  "Your next workout is taking shape. Good things take time!",
+  "This may take a moment. It’s a good time to grab some water.",
+  "Almost there! Forge is putting your training session together.",
+];
+
+function WorkoutLoadingMessages({ active }: { active: boolean }) {
+  const [messageIndex, setMessageIndex] = useState(0);
+  const messageOpacity = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (!active) {
+      setMessageIndex(0);
+      messageOpacity.setValue(1);
+      return;
+    }
+
+    let mounted = true;
+    setMessageIndex(0);
+    messageOpacity.setValue(1);
+
+    const interval = setInterval(() => {
+      //describes the animation
+      Animated.timing(messageOpacity, {
+        toValue: 0,
+        duration: 180,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }).start(({ finished }) => {
+        if (!finished || !mounted) return;
+
+        //swap text after full fade out of prev message.
+        setMessageIndex(
+          (current) => (current + 1) % workoutLoadingMessages.length
+        );
+
+        Animated.timing(messageOpacity, {
+          toValue: 1,
+          duration: 240,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        }).start();
+      });
+    }, 4000);
+
+    //when active is false run - cleanup.
+    return () => {
+      mounted = false;
+      clearInterval(interval);
+      messageOpacity.stopAnimation();
+    };
+  }, [active, messageOpacity]);
+
+  if (!active) return null;
+
+  return (
+    <View className="items-center">
+      {/* generation tip */}
+      <View className="mb-5 rounded-3xl border border-primary px-3 py-3">
+        {/* icon+ text */}
+        <View className="flex-row gap-3">
+          <FontAwesome name="lightbulb-o" size={20} color="#dae86aff" />
+          <Text className="mb-2 text-white">Forge Tip</Text>
+        </View>
+        <Text className="mb-2 font-bold text-white">Keep moving!</Text>
+        <Text className="text-muted-2">
+          Your AI workout is being prepared. Feel free to explore Forge or carry
+          on with what you're doing. We'll notify you as soon as your workout is
+          ready.
+        </Text>
+      </View>
+
+      <ShimmerText />
+      <View
+        style={{ minHeight: 44, justifyContent: "center" }}
+        className="mt-2 w-full"
+      >
+        <Animated.Text
+          accessibilityLiveRegion="polite"
+          numberOfLines={2}
+          style={{ opacity: messageOpacity }}
+          className="text-center text-sm leading-5 text-muted-2"
+        >
+          {workoutLoadingMessages[messageIndex]}
+        </Animated.Text>
+      </View>
+
+      <ChasingDotsLoader />
+    </View>
+  );
+}
+
 export default function AIWorkoutGeneration() {
   // Fetch cached AI insight.
   const { data: insight, isLoading, isError } = useGetCoachInsightsQuery();
+  const router = useRouter();
+
+  const [
+    saveAiWorkoutDraft,
+    { isLoading: isSaving, isError: isSaveError, error: saveError },
+  ] = useSaveAiWorkoutMutation();
+
+  //function to approve workout.
+  const handleApprove = async () => {
+    const draftId = generatedWorkout?.data?.draftId;
+
+    if (!draftId || isSaving || isGenerating) return;
+
+    try {
+      const result = await saveAiWorkoutDraft(draftId).unwrap();
+      console.log("Workout saved:", result.workoutId);
+
+      Toast.show({
+        type: "workoutSuccess",
+        text1: "Workout approved!",
+        text2: "Your workout has been saved successfully.",
+        visibilityTime: 3000,
+      });
+
+      router.push("/(app)/(tabs)/progress");
+    } catch (error) {
+      console.error("Could not save workout:", error);
+      Toast.show({
+        type: "error",
+        text1: "Could not save workout",
+        text2: "Please try again.",
+      });
+    }
+  };
 
   //generate workout.
   const [
@@ -196,22 +338,22 @@ export default function AIWorkoutGeneration() {
     },
   ] = useGenerateAiWorkoutMutation();
 
+  const requestWorkoutGeneration = useCallback(async () => {
+    try {
+      await generateAiWorkout({ mode: "insight_driven" }).unwrap();
+    } catch (error) {
+      console.error("AI workout generation failed:", error);
+    }
+  }, [generateAiWorkout]);
+
   const hasTriggeredGeneration = useRef(false);
 
   useEffect(() => {
     if (hasTriggeredGeneration.current) return;
 
     hasTriggeredGeneration.current = true;
-    const generateWorkout = async () => {
-      try {
-        await generateAiWorkout({ mode: "insight_driven" }).unwrap();
-      } catch (error) {
-        console.error("AI workout generation failed:", error);
-      }
-    };
-
-    generateWorkout();
-  }, [generateAiWorkout]);
+    requestWorkoutGeneration();
+  }, [requestWorkoutGeneration]);
 
   console.log("generated workout", generatedWorkout);
 
@@ -240,6 +382,16 @@ export default function AIWorkoutGeneration() {
       </SafeAreaView>
     );
   }
+
+  // discard workout
+  // const confirmDiscard = () => {
+  //   if (!onDiscard || isBusy) return;
+
+  //   Alert.alert("Discard this workout?", "This draft will be discarded.", [
+  //     { text: "Keep reviewing", style: "cancel" },
+  //     { text: "Discard", style: "destructive", onPress: onDiscard },
+  //   ]);
+  // };
 
   return (
     <SafeAreaView className="flex-1 bg-background px-4 pt-5">
@@ -310,10 +462,10 @@ export default function AIWorkoutGeneration() {
             </InsightAccordion>
           )}
 
-          {/* workout generation section */}
+          {/* ACTUAL WORKOUT GENERATION SECTION. */}
 
           <View className="rounded-3xl border border-primary/10 px-4 py-5">
-            {isGenerating && <ShimmerText />}
+            <WorkoutLoadingMessages active={isGenerating} />
 
             {/* failure */}
             {isGeneratingError && (
@@ -334,6 +486,68 @@ export default function AIWorkoutGeneration() {
           </View>
         </View>
       </ScrollView>
+
+      {/* action approval buttons */}
+      <View
+        className={` relative w-full px-4 pb-5 pt-4 ${isGenerating ? "opacity-60" : "opacity-100"}`}
+      >
+        <LinearGradient
+          colors={["transparent", "#0B0C0A"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={{
+            position: "absolute",
+            bottom: 0,
+            left: 0,
+            right: 0,
+            height: 160,
+          }}
+          pointerEvents="none"
+        />
+
+        {/* Primary action */}
+        <Pressable
+          disabled={
+            !generatedWorkout?.data?.draftId ||
+            isGenerating ||
+            isGeneratingError ||
+            isSaving
+          }
+          onPress={handleApprove}
+          className={`${isGeneratingError ? "opacity-60" : "opacity-100"} h-14 w-full flex-row items-center justify-center gap-2 rounded-3xl bg-primary`}
+        >
+          <FontAwesome name="check-circle" size={20} color="#0B0C0A" />
+
+          <Text className="text-base font-bold text-black">
+            {isSaving ? "Saving..." : "Approve & Save Workout"}
+          </Text>
+        </Pressable>
+
+        {/* Secondary actions */}
+        <View className="mt-3 flex-row gap-3">
+          {/* Regenerate */}
+          <Pressable
+            disabled={isGenerating}
+            onPress={requestWorkoutGeneration}
+            className="h-12 flex-1 flex-row items-center justify-center gap-2 rounded-3xl border border-[#393D30] bg-[#191B16] "
+          >
+            <FontAwesome name="refresh" size={16} color="#DAE86A" />
+
+            <Text className="text-sm font-semibold text-white">Regenerate</Text>
+          </Pressable>
+
+          {/* Discard */}
+          <Pressable
+            disabled={isGenerating}
+            // onPress={() => confirmDiscard()}
+            className="h-12 flex-1 flex-row items-center justify-center gap-2 rounded-3xl border border-[#393D30] bg-[#191B16] "
+          >
+            <FontAwesome name="trash-o" size={16} color="#E17C75" />
+
+            <Text className="text-sm font-semibold text-white">Discard</Text>
+          </Pressable>
+        </View>
+      </View>
     </SafeAreaView>
   );
 }

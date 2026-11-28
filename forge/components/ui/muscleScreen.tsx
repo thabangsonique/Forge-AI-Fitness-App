@@ -399,18 +399,25 @@ export default function MuscleScreen({
           <View className="mt-4 gap-2 rounded-2xl border border-primary/10 bg-background/60 p-3">
             {/* Title + trend badge */}
             <View className="flex-row items-start justify-between gap-2">
-              <Text className="flex-1 text-sm font-bold text-white">
+              <Text className="flex-1 text-lg font-bold text-white">
                 {insight.muscleFocus.title}
               </Text>
-              <View className="rounded-full bg-primary/10 px-2.5 py-1">
+              <View className="rounded-3xl bg-primary/10 px-2.5 py-2">
                 <Text className="text-md font-bold text-primary">
-                  {insight.muscleFocus.neglectedMuscles}
+                  <View>
+                    {insight.muscleFocus.neglectedMuscles.map((m, index) => (
+                      <Text key={index} className="text-white">
+                        {" "}
+                        / {m}
+                      </Text>
+                    ))}
+                  </View>
                 </Text>
               </View>
             </View>
 
             {/* Explanation */}
-            <Text className="text-md leading-5 text-muted-2">
+            <Text className="text-md mt-2 leading-5 text-muted-2">
               {insight.muscleFocus.explanation}
             </Text>
 

@@ -1,4 +1,5 @@
 import TourCallout from "@/components/tour/TourCallout";
+import { AnimatedTabScreen } from "@/components/navigation/TabSlideContext";
 import VolumeScreen from "@/components/ui/volumeScreen";
 import React, { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -33,7 +34,8 @@ export default function Statistics() {
 
   // console.log("user stats:", UserStats?.exerciseBreakedown);
   return (
-    <SafeAreaView className="flex-1 bg-background px-5 pb-[50px] pt-5">
+    <AnimatedTabScreen index={3}>
+      <SafeAreaView className="flex-1 bg-background px-5 pb-[50px] pt-5">
       {/* header */}
       <View>
         <Text className="text-center text-white">Progress</Text>
@@ -94,6 +96,7 @@ export default function Statistics() {
           onSecondary={() => tour.skip("PROGRESS_INTRO")}
         />
       ) : null}
-    </SafeAreaView>
+      </SafeAreaView>
+    </AnimatedTabScreen>
   );
 }

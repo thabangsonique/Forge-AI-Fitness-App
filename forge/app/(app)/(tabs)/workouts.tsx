@@ -1,4 +1,5 @@
 import TourCallout from "@/components/tour/TourCallout";
+import { AnimatedTabScreen } from "@/components/navigation/TabSlideContext";
 import {
   useGetAllWorkoutsQuery,
   useGetScheduledWorkoutsQuery,
@@ -502,7 +503,8 @@ export default function Plan() {
   // --------------------------------------------------
 
   return (
-    <SafeAreaView className="flex-1 bg-background px-5 pb-8 pt-5">
+    <AnimatedTabScreen index={1}>
+      <SafeAreaView className="flex-1 bg-background px-5 pb-8 pt-5">
       <FlatList
         data={filteredWorkouts}
         keyExtractor={(item) => item.id}
@@ -579,6 +581,7 @@ export default function Plan() {
           onSecondary={() => tour.skip("HOME_INTRO")}
         />
       ) : null}
-    </SafeAreaView>
+      </SafeAreaView>
+    </AnimatedTabScreen>
   );
 }

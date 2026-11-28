@@ -9,6 +9,7 @@ import {
   real,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -41,6 +42,32 @@ export const subscriptionTierEnum = pgEnum("subscription_tier", [
   "free",
   "premium",
 ]);
+
+//notifications:
+export const pushTokens = pgTable(
+  "push_tokens",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    deviceId: text("device_id").notNull(),
+    expoPushToken: text("expo_push_token").notNull().unique(),
+    platform: text("platform").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("push_tokens_user_device_unique").on(
+      table.userId,
+      table.deviceId
+    ),
+  ]
+);
 
 //AI TABLES
 //user-subscription

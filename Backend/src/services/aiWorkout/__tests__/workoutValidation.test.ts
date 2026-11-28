@@ -12,6 +12,7 @@ const candidates: ExerciseCandidates[] = [
   { id: "chest-a", name: "Dumbbell Press", muscle: "chest", equipment: "dumbbell", difficulty: "beginner" },
   { id: "chest-b", name: "Dumbbell Fly", muscle: "chest", equipment: "dumbbell", difficulty: "beginner" },
   { id: "chest-c", name: "Push-up", muscle: "chest", equipment: "bodyweight", difficulty: "beginner" },
+  { id: "quad-id", name: "Goblet Squat", muscle: "quadriceps", equipment: "dumbbell", difficulty: "beginner" },
 ];
 const exercise = (id: string, name: string, muscle: string) => ({ exerciseId: id, exerciseName: name, muscle, sets: 3, reps: 10, restSeconds: 60, coachingTip: "Use controlled reps." });
 const plan = (exercises: GeneratedWorkoutPlan["exercises"], description = "A balanced strength session."): GeneratedWorkoutPlan => ({ name: "Balanced Session", description, estimatedDurationMinutes: 45, targetMuscles: ["back", "hamstrings", "glutes", "biceps", "triceps"], exercises });
@@ -72,4 +73,27 @@ test("treats explicitly listed subgroups inside a broad priority as separate req
     45
   );
   assert.ok(result.errors.some((error) => error.includes("glutes")));
+});
+
+test("accepts broad leg and arm description claims from verified specific muscles", () => {
+  const result = validateWorkoutAgainstRequirements(
+    plan([
+      exercise("quad-id", "Goblet Squat", "quadriceps"),
+      exercise("bi-id", "Dumbbell Curl", "biceps"),
+    ], "A workout targeting legs and arms."),
+    candidates,
+    ["legs", "arms"],
+    45
+  );
+  assert.equal(result.errors.length, 0);
+});
+
+test("rejects a description claiming a specific priority absent from selected exercise primaries", () => {
+  const result = validateWorkoutAgainstRequirements(
+    plan([exercise("quad-id", "Goblet Squat", "quadriceps")], "A workout targeting hamstrings."),
+    candidates,
+    ["hamstrings"],
+    45
+  );
+  assert.ok(result.errors.includes("description claims muscle groups absent from the exercise list"));
 });

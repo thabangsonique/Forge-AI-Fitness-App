@@ -1,5 +1,5 @@
 import {
-  expandMuscleAliases,
+  expandMuscleCoverage,
   missingCandidatePriorities,
   muscleMatchesPriority,
   requiredMuscleComponents,
@@ -369,13 +369,18 @@ const requestSafeDescription = (
   priorities: string[]
 ) => {
   if (!description) return false;
-  const represented = expandMuscleAliases(
+  const represented = expandMuscleCoverage(
     exercises.map((exercise) => canonicalMuscle(exercise.muscle))
   );
   return priorities.some((priority) => {
-    const label = canonicalMuscle(priority);
-    return (
-      description.toLowerCase().includes(label) && !represented.includes(label)
+    const normalizedPriority = canonicalMuscle(priority);
+    const groupedPriority = normalizedPriority.match(/^([^()]+)\(([^)]+)\)$/);
+    const claimedLabels = groupedPriority
+      ? [groupedPriority[1].trim(), ...requiredMuscleComponents(priority)]
+      : [normalizedPriority];
+    return claimedLabels.some(
+      (label) =>
+        description.toLowerCase().includes(label) && !represented.includes(label)
     );
   });
 };

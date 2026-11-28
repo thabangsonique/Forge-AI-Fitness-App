@@ -1,14 +1,23 @@
-import { AiWorkoutDraftResponse } from "@/features/api";
-import React from "react";
-import { Text, View } from "react-native";
+import { AiWorkoutDraftView, useGetExercisesQuery } from "@/features/api";
+import React, { useMemo } from "react";
+import { Image, Text, View } from "react-native";
 
 interface GenerateWorkoutProps {
-  generatedWorkout: AiWorkoutDraftResponse;
+  generatedWorkout: AiWorkoutDraftView;
 }
 
 export default function GeneratedWorkout({
   generatedWorkout,
 }: GenerateWorkoutProps) {
+  //fetch all exercises.
+  const { data: catalog } = useGetExercisesQuery();
+
+  //fetch exercise image by ID.
+  const imageByExercisesId = useMemo(
+    () => new Map(catalog?.map(({ id, image }) => [id, image])),
+    [catalog]
+  );
+
   const workout = generatedWorkout?.data?.workout;
   const exercises = workout?.exercises ?? [];
 
@@ -31,11 +40,14 @@ export default function GeneratedWorkout({
         <Text className="text-2xl font-bold text-white">{workout?.name}</Text>
 
         <Text className="mt-2 text-sm font-semibold text-primary">
-          {workout?.category}
+          {workout?.description}
         </Text>
 
-        <Text className="mt-3 text-sm leading-6 text-muted-2">
-          {workout?.description}
+        <Text className="mb-2  mt-3 text-sm leading-6 text-muted-2">
+          {workout?.estimatedDurationMinutes} mins workout
+        </Text>
+        <Text className=" text-muted-2">
+          {workout.targetMuscles.join(" · ")}
         </Text>
       </View>
 
@@ -67,54 +79,76 @@ export default function GeneratedWorkout({
         </View>
 
         {exercises.length > 0 ? (
-          exercises.map((exercise, index) => (
-            <View
-              key={exercise.exerciseId || `${exercise.exerciseName}-${index}`}
-              className="mb-3 rounded-2xl border border-white/10 bg-white/5 p-4"
-            >
-              <Text className="text-base font-bold text-white">
-                {index + 1}. {exercise.exerciseName}
-              </Text>
+          exercises.map((exercise, index) => {
+            const imageUri = imageByExercisesId
+              .get(exercise.exerciseId)
+              ?.trim();
 
-              <Text className="mt-1 text-xs text-primary">
-                {exercise.muscle}
-              </Text>
+            return (
+              <View
+                key={exercise.exerciseId || `${exercise.exerciseName}-${index}`}
+                className="mb-3 rounded-2xl border border-white/10 bg-white/5 p-4"
+              >
+                {/* exercise image */}
 
-              <View className="mt-4 flex-row justify-between">
-                <View>
-                  <Text className="text-xs text-muted-2">Sets</Text>
-                  <Text className="mt-1 font-bold text-white">
-                    {exercise.sets}
-                  </Text>
+                <View className="mb-2 h-[80px] w-[80px] overflow-hidden rounded-3xl border border-primary">
+                  {" "}
+                  <Image
+                    source={
+                      imageUri
+                        ? { uri: imageUri }
+                        : require("../../../../assets/images/app-images/logo.png")
+                    }
+
+                    resizeMode="contain"
+                    className="h-full w-full"
+                  />
                 </View>
 
-                <View>
-                  <Text className="text-xs text-muted-2">Reps</Text>
-                  <Text className="mt-1 font-bold text-white">
-                    {exercise.reps}
-                  </Text>
+                <Text className="text-base font-bold text-white">
+                  {index + 1}. {exercise.exerciseName}
+                </Text>
+
+                <Text className="mt-1 text-xs text-primary">
+                  {exercise.muscle}
+                </Text>
+
+                <View className="mt-4 flex-row justify-between">
+                  <View>
+                    <Text className="text-xs text-muted-2">Sets</Text>
+                    <Text className="mt-1 font-bold text-white">
+                      {exercise.sets}
+                    </Text>
+                  </View>
+
+                  <View>
+                    <Text className="text-xs text-muted-2">Reps</Text>
+                    <Text className="mt-1 font-bold text-white">
+                      {exercise.reps}
+                    </Text>
+                  </View>
+
+                  <View>
+                    <Text className="text-xs text-muted-2">Rest</Text>
+                    <Text className="mt-1 font-bold text-white">
+                      {exercise.restSeconds}s
+                    </Text>
+                  </View>
                 </View>
 
-                <View>
-                  <Text className="text-xs text-muted-2">Rest</Text>
-                  <Text className="mt-1 font-bold text-white">
-                    {exercise.restSeconds}s
-                  </Text>
-                </View>
+                {exercise.coachingTip ? (
+                  <View className="mt-4 border-t border-white/10 pt-3">
+                    <Text className="text-xs font-bold text-primary">
+                      COACHING TIP
+                    </Text>
+                    <Text className="mt-1 text-sm leading-5 text-muted-2">
+                      {exercise.coachingTip}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
-
-              {exercise.coachingTip ? (
-                <View className="mt-4 border-t border-white/10 pt-3">
-                  <Text className="text-xs font-bold text-primary">
-                    COACHING TIP
-                  </Text>
-                  <Text className="mt-1 text-sm leading-5 text-muted-2">
-                    {exercise.coachingTip}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-          ))
+            );
+          })
         ) : (
           <View className="items-center rounded-2xl border border-dashed border-white/20 px-5 py-8">
             <Text className="text-base font-bold text-white">

@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { AnimatedTabScreen } from "@/components/navigation/TabSlideContext";
 import { useRouter } from "expo-router";
 import React from "react";
 import {
@@ -186,7 +187,8 @@ export default function Profile() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-background">
+    <AnimatedTabScreen index={4}>
+      <SafeAreaView className="flex-1 bg-background">
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
@@ -386,6 +388,7 @@ export default function Profile() {
           </>
         )}
       </ScrollView>
-    </SafeAreaView>
+      </SafeAreaView>
+    </AnimatedTabScreen>
   );
 }
